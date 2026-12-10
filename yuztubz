@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VIBE | Watch Something Good</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+* { box-sizing:border-box; }
+
+body {
+  margin:0;
+  background:#101114;
+  color:#f5f5f5;
+  font-family:Arial,sans-serif;
+}
+
+header {
+  height:70px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:15px;
+  padding:0 25px;
+  background:#17181c;
+  border-bottom:1px solid #292a30;
+  position:sticky;
+  top:0;
+  z-index:5;
+}
+
+.logo {
+  font-size:27px;
+  font-weight:900;
+  letter-spacing:2px;
+  color:#ff4545;
+}
+
+.search {
+  display:flex;
+  width:min(450px,50%);
+}
+
+input,select {
+  background:#25262c;
+  border:1px solid #393a40;
+  border-radius:9px;
+  padding:12px;
+  color:white;
+  outline:none;
+}
+
+.search input { width:100%; }
+
+button {
+  border:0;
+  border-radius:9px;
+  padding:11px 16px;
+  background:#ff4545;
+  color:white;
+  font-weight:bold;
+  cursor:pointer;
+}
+
+button:hover { opacity:.85; }
+
+.layout { display:flex; }
+
+aside {
+  width:195px;
+  min-height:calc(100vh - 70px);
+  background:#15161a;
+  padding:22px 12px;
+  border-right:1px solid #292a30;
+  flex-shrink:0;
+}
+
+.nav {
+  display:block;
+  width:100%;
+  background:transparent;
+  color:#bbb;
+  text-align:left;
+  margin-bottom:8px;
+  font-weight:normal;
+}
+
+.nav.active,.nav:hover {
+  background:#292a30;
+  color:white;
+}
+
+main {
+  width:100%;
+  min-width:0;
+  padding:28px;
+}
+
+h1 { margin:0 0 8px; }
+
+.subtitle {
+  color:#92939b;
+  margin-bottom:25px;
+}
+
+.categories {
+  display:flex;
+  gap:10px;
+  overflow-x:auto;
+  padding-bottom:22px;
+}
+
+.category {
+  background:#25262c;
+  border-radius:20px;
+  white-space:nowrap;
+}
+
+.category.active { background:#ff4545; }
+
+.grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(230px,1fr));
+  gap:25px 18px;
+}
+
+.video { cursor:pointer; min-width:0; }
+
+.thumbnail {
+  width:100%;
+  aspect-ratio:16/9;
+  object-fit:cover;
+  background:#292a30;
+  border-radius:12px;
+}
+
+.video:hover .thumbnail { opacity:.8; }
+
+.video h3 {
+  font-size:15px;
+  margin:10px 0 6px;
+  line-height:1.4;
+}
+
+.video p {
+  color:#92939b;
+  font-size:12px;
+  margin:0;
+}
+
+.empty {
+  color:#92939b;
+  text-align:center;
+  padding:65px 10px;
+  grid-column:1/-1;
+}
+
+.overlay {
+  display:none;
+  position:fixed;
+  inset:0;
+  background:#000c;
+  z-index:10;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+}
+
+.modal {
+  background:#1b1c21;
+  border:1px solid #383940;
+  border-radius:15px;
+  padding:25px;
+  width:min(470px,100%);
+}
+
+.modal input,.modal select {
+  display:block;
+  width:100%;
+  margin:12px 0;
+}
+
+.modal-actions {
+  display:flex;
+  justify-content:flex-end;
+  gap:10px;
+  margin-top:18px;
+}
+
+.cancel,.close { background:#383940; }
+
+.notice {
+  font-size:12px;
+  color:#999;
+  line-height:1.5;
+}
+
+.player {
+  width:min(900px,100%);
+  background:#1b1c21;
+  border-radius:14px;
+  padding:18px;
+}
+
+.player iframe {
+  width:100%;
+  aspect-ratio:16/9;
+  border:0;
+  border-radius:10px;
+}
+
+.close { float:right; }
+
+@media(max-width:650px) {
+  header { padding:0 10px; gap:8px; }
+  .logo { font-size:20px; }
+  .search { flex:1; width:auto; }
+  aside { width:65px; padding:15px 4px; }
+  .nav { text-align:center; font-size:11px; padding:12px 2px; }
+  main { padding:18px 12px; }
+  .grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px 10px; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">▶ VIBE</div>
+  <div class="search">
+    <input id="search" placeholder="Search videos..." oninput="render()">
+  </div>
+  <button onclick="openAdd()">+ Add Video</button>
+</header>
+
+<div class="layout">
+
+<aside>
+  <button class="nav active" onclick="setCategory('All',this)">⌂ Home</button>
+  <button class="nav" onclick="setCategory('Gaming',this)">🎮 Gaming</button>
+  <button class="nav" onclick="setCategory('Music',this)">♫ Music</button>
+  <button class="nav" onclick="setCategory('Sports',this)">⚽ Sports</button>
+  <button class="nav" onclick="setCategory('Funny',this)">☻ Funny</button>
+  <button class="nav" onclick="setCategory('Other',this)">▣ Other</button>
+</aside>
+
+<main>
+  <h1 id="heading">Discover videos</h1>
+  <div class="subtitle">Find something worth watching.</div>
+
+  <div class="categories">
+    <button class="category active" onclick="setCategory('All',this)">All</button>
+    <button class="category" onclick="setCategory('Gaming',this)">Gaming</button>
+    <button class="category" onclick="setCategory('Music',this)">Music</button>
+    <button class="category" onclick="setCategory('Sports',this)">Sports</button>
+    <button class="category" onclick="setCategory('Funny',this)">Funny</button>
+    <button class="category" onclick="setCategory('Other',this)">Other</button>
+  </div>
+
+  <div class="grid" id="videos">
+    <div class="empty">Loading videos...</div>
+  </div>
+</main>
+</div>
+
+<!-- ADD VIDEO -->
+<div class="overlay" id="addOverlay">
+  <div class="modal">
+    <h2>Add a video</h2>
+    <p class="notice">Paste a YouTube link to share it with everyone.</p>
+
+    <input id="videoURL" placeholder="Paste YouTube link">
+    <input id="videoTitle" placeholder="Video title">
+
+    <select id="videoCategory">
+      <option>Gaming</option>
+      <option>Music</option>
+      <option>Sports</option>
+      <option>Funny</option>
+      <option>Other</option>
+    </select>
+
+    <div class="modal-actions">
+      <button class="cancel" onclick="closeAdd()">Cancel</button>
+      <button onclick="addVideo()">Add Video</button>
+    </div>
+
+    <p id="addMessage" class="notice"></p>
+  </div>
+</div>
+
+<!-- PLAYER -->
+<div class="overlay" id="playerOverlay" onclick="if(event.target===this)closePlayer()">
+  <div class="player">
+    <button class="close" onclick="closePlayer()">✕</button>
+    <div id="playerFrame"></div>
+    <h2 id="playerTitle"></h2>
+  </div>
+</div>
+
+<script>
+
+// SUPABASE CONNECTION
+
+const SUPABASE_URL = "https://isnqayabtoubmecvvofo.supabase.co";
+
+const SUPABASE_KEY = "sb_secret_ZWS37n-VObEKQkKiYkmlfw_dOCvagmQ";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+let videos = [];
+let selected = "All";
+
+// GET YOUTUBE VIDEO ID
+
+function getYouTubeID(link) {
+  try {
+    const url = new URL(link.trim());
+    let id = "";
+
+    if (url.hostname === "youtu.be") {
+      id = url.pathname.slice(1).split("/")[0];
+    } else if (
+      ["youtube.com","www.youtube.com","m.youtube.com",
+       "youtube-nocookie.com","www.youtube-nocookie.com"]
+       .includes(url.hostname)
+    ) {
+      if (url.pathname === "/watch") {
+        id = url.searchParams.get("v") || "";
+      } else if (/^\/(embed|shorts|live)\//.test(url.pathname)) {
+        id = url.pathname.split("/")[2] || "";
+      }
+    }
+
+    return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+// ESCAPE TEXT
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g,c => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[c]);
+}
+
+// LOAD SHARED VIDEOS
+
+async function loadVideos() {
+  const container = document.getElementById("videos");
+
+  const {data,error} = await db
+    .from("videos")
+    .select("*")
+    .order("created_at",{ascending:false});
+
+  if (error) {
+    container.innerHTML =
+      '<div class="empty">Database connection failed. Check your Supabase setup.</div>';
+    console.error(error);
+    return;
+  }
+
+  videos = data || [];
+  render();
+}
+
+// DISPLAY VIDEOS
+
+function render() {
+  const search = document.getElementById("search").value.toLowerCase();
+
+  const filtered = videos.filter(v =>
+    (selected === "All" || v.category === selected) &&
+    (v.title || "").toLowerCase().includes(search)
+  );
+
+  const container = document.getElementById("videos");
+
+  if (!filtered.length) {
+    container.innerHTML =
+      '<div class="empty">No videos found. Add one to get started!</div>';
+    return;
+  }
+
+  container.innerHTML = filtered.map(v => `
+    <div class="video" onclick="playVideo('${v.video_id}')">
+      <img class="thumbnail"
+        src="https://img.youtube.com/vi/${v.video_id}/hqdefault.jpg"
+        alt="${escapeHTML(v.title)}">
+      <h3>${escapeHTML(v.title)}</h3>
+      <p>${escapeHTML(v.category)} · YouTube</p>
+    </div>
+  `).join("");
+}
+
+// CATEGORY FILTER
+
+function setCategory(category,button) {
+  selected = category;
+
+  document.getElementById("heading").textContent =
+    category === "All" ? "Discover videos" : category + " videos";
+
+  document.querySelectorAll(".nav,.category").forEach(b =>
+    b.classList.remove("active")
+  );
+
+  if (button) button.classList.add("active");
+
+  render();
+}
+
+// ADD VIDEO WINDOW
+
+function openAdd() {
+  document.getElementById("addOverlay").style.display = "flex";
+}
+
+function closeAdd() {
+  document.getElementById("addOverlay").style.display = "none";
+  document.getElementById("addMessage").textContent = "";
+}
+
+// ADD VIDEO TO SHARED DATABASE
+
+async function addVideo() {
+  const link = document.getElementById("videoURL").value;
+  const title = document.getElementById("videoTitle").value.trim();
+  const category = document.getElementById("videoCategory").value;
+  const video_id = getYouTubeID(link);
+  const message = document.getElementById("addMessage");
+
+  if (!video_id) {
+    message.textContent = "Enter a valid YouTube link.";
+    return;
+  }
+
+  if (!title || title.length > 150) {
+    message.textContent = "Enter a title between 1 and 150 characters.";
+    return;
+  }
+
+  if (videos.some(v => v.video_id === video_id)) {
+    message.textContent = "This video is already in VIBE!";
+    return;
+  }
+
+  const {error} = await db.from("videos").insert({
+    video_id,
+    title,
+    category
+  });
+
+  if (error) {
+    message.textContent =
+      error.code === "23505"
+      ? "This video is already in VIBE!"
+      : "Couldn't add video. Please try again.";
+    console.error(error);
+    return;
+  }
+
+  document.getElementById("videoURL").value = "";
+  document.getElementById("videoTitle").value = "";
+
+  closeAdd();
+  await loadVideos();
+}
+
+// PLAY VIDEO
+
+function playVideo(id) {
+  const video = videos.find(v => v.video_id === id);
+  if (!video) return;
+
+  document.getElementById("playerTitle").textContent = video.title;
+
+  const frame = document.createElement("iframe");
+  frame.src = "https://www.youtube-nocookie.com/embed/" +
+    encodeURIComponent(id) + "?autoplay=1";
+  frame.title = "YouTube video player";
+  frame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+  frame.allowFullscreen = true;
+
+  const player = document.getElementById("playerFrame");
+  player.replaceChildren(frame);
+
+  document.getElementById("playerOverlay").style.display = "flex";
+}
+
+// CLOSE PLAYER
+
+function closePlayer() {
+  document.getElementById("playerOverlay").style.display = "none";
+  document.getElementById("playerFrame").replaceChildren();
+}
+
+// START WEBSITE
+
+loadVideos();
+
+</script>
+</body>
+</html>
+
